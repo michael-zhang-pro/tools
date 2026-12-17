@@ -110,6 +110,14 @@ HWND AppWindow::Create(HINSTANCE hInst, int nCmdShow)
 
 LRESULT CALLBACK AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
+    if (msg == WM_GETMINMAXINFO)
+    {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lParam);
+        limits->ptMinTrackSize.x = 900;
+        limits->ptMinTrackSize.y = 700;
+        return 0;
+    }
+
     AppWindow* self = nullptr;
     if (msg == WM_NCCREATE)
     {
@@ -240,7 +248,7 @@ void AppWindow::OnCreate(HINSTANCE hInst)
         WS_CHILD | WS_VISIBLE | PBS_SMOOTH, 0, 0, 200, 14, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROGRESS)), hInst, nullptr);
     m_status = ::CreateWindowExW(0, L"STATIC", L"等待拖入 PDF",
-        WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 200, 22, m_hwnd,
+        WS_CHILD | WS_VISIBLE | SS_LEFTNOWORDWRAP | SS_ENDELLIPSIS, 0, 0, 200, 24, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_STATUS_TEXT)), hInst, nullptr);
     m_log = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr,
         WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL |
@@ -269,7 +277,7 @@ void AppWindow::OnSize(int width, int height)
 {
     constexpr int margin = 28;
     constexpr int gap = 26;
-    constexpr int bottomHeight = 120;
+    constexpr int bottomHeight = 150;
 
     const int contentTop = m_headerH;
     int contentHeight = height - m_headerH - bottomHeight;
@@ -302,8 +310,8 @@ void AppWindow::OnSize(int width, int height)
 
     Move(m_progress, margin, m_bottomTop + 14, width - margin * 2 - 112, 14);
     Move(m_cancelBtn, width - margin - 104, m_bottomTop + 8, 104, 30);
-    Move(m_status, margin, m_bottomTop + 36, width - margin * 2, 22);
-    Move(m_log, margin, m_bottomTop + 62, width - margin * 2, bottomHeight - 70);
+    Move(m_status, margin, m_bottomTop + 38, width - margin * 2, 26);
+    Move(m_log, margin, m_bottomTop + 76, width - margin * 2, bottomHeight - 88);
 
     ::InvalidateRect(m_hwnd, nullptr, FALSE);
 }
