@@ -87,7 +87,8 @@ bool AppWindow::Register(HINSTANCE hInst)
     wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wc.lpszClassName = L"PdfToImagesWin32";
-    return ::RegisterClassW(&wc) != 0;
+    if (::RegisterClassW(&wc) == 0) return false;
+    return DropZone::Register(hInst);
 }
 
 HWND AppWindow::Create(HINSTANCE hInst, int nCmdShow)
