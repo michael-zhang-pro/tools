@@ -288,17 +288,17 @@ void AppWindow::OnSize(int width, int height)
     Move(m_selectBtn, (dropWidth - 136) / 2, contentHeight - 58, 136, 34);
 
     constexpr int labelWidth = 96;
-    m_rowY[0] = contentTop + 84;
-    m_rowY[1] = m_rowY[0] + 52;
-    m_rowY[2] = m_rowY[1] + 52;
-    m_rowY[3] = m_rowY[2] + 52;
+    m_rowY[0] = contentTop + 78;
+    m_rowY[1] = m_rowY[0] + 46;
+    m_rowY[2] = m_rowY[1] + 46;
+    m_rowY[3] = m_rowY[2] + 46;
 
     Move(m_prefixEdit, m_setX + labelWidth, m_rowY[0], m_setW - labelWidth - 20, 28);
     Move(m_dpiEdit, m_setX + labelWidth, m_rowY[1], 96, 28);
     Move(m_formatCombo, m_setX + labelWidth, m_rowY[2], m_setW - labelWidth - 20, 28);
     Move(m_outDirEdit, m_setX + labelWidth, m_rowY[3], m_setW - labelWidth - 100, 28);
     Move(m_browseBtn, m_setX + m_setW - 88, m_rowY[3], 88, 28);
-    Move(m_startBtn, m_setX, contentTop + contentHeight - 52, m_setW, 40);
+    Move(m_startBtn, m_setX, contentTop + contentHeight - 46, m_setW, 38);
 
     Move(m_progress, margin, m_bottomTop + 14, width - margin * 2 - 112, 14);
     Move(m_cancelBtn, width - margin - 104, m_bottomTop + 8, 104, 30);
