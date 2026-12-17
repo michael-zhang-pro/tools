@@ -1,0 +1,33 @@
+name: Build PdfToImagesWin32
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (MSVC x64)
+        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Verify exe
+        run: |
+          $exe = "build\Release\PdfToImagesWin32.exe"
+          if (-not (Test-Path $exe)) { throw "EXE not found: $exe" }
+          Get-Item $exe | Select-Object FullName, Length
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PdfToImagesWin32
+          path: build/Release/PdfToImagesWin32.exe
+          if-no-files-found: error

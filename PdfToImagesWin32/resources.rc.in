@@ -1,0 +1,4 @@
+#include <windows.h>
+
+// RT_MANIFEST: visual styles (comctl32 v6) + PerMonitorV2 DPI awareness.
+1 24 "@CMAKE_CURRENT_SOURCE_DIR@/app.manifest"

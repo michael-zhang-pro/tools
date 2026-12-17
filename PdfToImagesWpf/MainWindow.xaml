@@ -1,0 +1,147 @@
+<Window x:Class="PdfToImagesWpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PDF 切图工具"
+        Width="760"
+        Height="560"
+        MinWidth="640"
+        MinHeight="460"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragOver="Window_DragOver"
+        Closing="Window_Closing">
+    <Grid Margin="20" Background="#F7F8FA">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <TextBlock Text="PDF 切图工具" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock Text="按页导出图片；可选格式与 DPI，文件名格式为“前缀_页码.扩展名”。"
+                       Margin="0,6,0,0"
+                       Foreground="#6B7280" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="88" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="PDF 文件" VerticalAlignment="Center" />
+            <Border x:Name="PdfDropBorder"
+                    Grid.Column="1"
+                    Grid.ColumnSpan="2"
+                    Height="44"
+                    Padding="6"
+                    Background="#FFFFFF"
+                    BorderBrush="#D1D5DB"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    AllowDrop="True"
+                    DragEnter="PdfDropBorder_DragEnter"
+                    DragLeave="PdfDropBorder_DragLeave"
+                    Drop="PdfDropBorder_Drop">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="PdfPathTextBox"
+                             Height="30"
+                             Margin="0,0,8,0"
+                             BorderThickness="0"
+                             ToolTip="输入 PDF 路径，或将 PDF 文件/文件夹拖到此处"
+                             VerticalContentAlignment="Center" />
+                    <Button x:Name="BrowsePdfButton"
+                            Grid.Column="1"
+                            Height="30"
+                            Content="选择文件"
+                            Click="BrowsePdfButton_Click" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="88" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="72" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="38" />
+                <ColumnDefinition Width="80" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="文件名前缀" VerticalAlignment="Center" />
+            <TextBox x:Name="PrefixTextBox" Grid.Column="1" Height="32" Margin="0,0,10,0" Text="page" />
+            <TextBlock Grid.Column="3" Text="DPI" VerticalAlignment="Center" />
+            <TextBox x:Name="DpiTextBox" Grid.Column="4" Height="32" />
+            <TextBlock Grid.Column="6" Text="格式" VerticalAlignment="Center" />
+            <ComboBox x:Name="FormatComboBox" Grid.Column="7" />
+        </Grid>
+
+        <Grid Grid.Row="3" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="88" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="保存目录" VerticalAlignment="Center" />
+            <TextBox x:Name="OutputDirTextBox" Grid.Column="1" Height="32" Margin="0,0,10,0" />
+            <Button x:Name="BrowseOutputButton"
+                    Grid.Column="2"
+                    Content="选择目录"
+                    Click="BrowseOutputButton_Click" />
+        </Grid>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button x:Name="ConvertButton" Content="开始转换" Click="ConvertButton_Click" />
+            <Button x:Name="CancelButton"
+                    Content="取消"
+                    Margin="10,0,0,0"
+                    IsEnabled="False"
+                    Click="CancelButton_Click" />
+            <TextBlock Text="也可将 PDF 文件拖入窗口"
+                       Margin="16,0,0,0"
+                       VerticalAlignment="Center"
+                       Foreground="#6B7280" />
+        </StackPanel>
+
+        <Grid Grid.Row="5" Margin="0,0,0,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="StatusTextBlock" Text="准备就绪" FontWeight="SemiBold" />
+            <ProgressBar x:Name="ProgressBar"
+                         Grid.Row="1"
+                         Height="18"
+                         Margin="0,6,0,0"
+                         Minimum="0"
+                         Maximum="100" />
+        </Grid>
+
+        <TextBlock Grid.Row="6" Text="处理日志" FontWeight="SemiBold" Margin="0,0,0,6" />
+
+        <TextBox x:Name="LogTextBox"
+                 Grid.Row="7"
+                 Padding="10"
+                 Background="#FFFFFF"
+                 FontFamily="Consolas"
+                 FontSize="12"
+                 AcceptsReturn="True"
+                 IsReadOnly="True"
+                 TextWrapping="NoWrap"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto" />
+    </Grid>
+</Window>

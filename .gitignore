@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# .NET / WPF build output
+bin/
+obj/
+publish/
+publish-*/
+*.user
+.vs/
+
+# Rust build output
+target/
+
+# Packaged binaries and build artifacts
+dist/
+*.msi
+*.appx
+*.nupkg
+PdfToImagesWpf/PdfToImagesWpf.exe
+
+# Contains a hardcoded API key; exclude until it is moved to an environment variable
+JEV-Demo.py
+
+# Local outputs
+output/
+outputs/
+logs/
+*.log
+
+# OS files
+Thumbs.db
+.DS_Store
