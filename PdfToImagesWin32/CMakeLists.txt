@@ -45,11 +45,8 @@ target_compile_options(PdfToImagesWin32 PRIVATE /utf-8 /W4 /permissive-)
 # The manifest is embedded through the .rc file; suppress the linker-generated one.
 target_link_options(PdfToImagesWin32 PRIVATE /MANIFEST:NO)
 
-# C++/WinRT activation functions live in one of these SDK import libraries.
-find_library(WINRT_IMPORT_LIB NAMES windowsapp runtimeobject)
-if(WINRT_IMPORT_LIB)
-    target_link_libraries(PdfToImagesWin32 PRIVATE "${WINRT_IMPORT_LIB}")
-endif()
+# C++/WinRT needs runtimeobject for Ro* APIs and windowsapp for projections.
+target_link_libraries(PdfToImagesWin32 PRIVATE runtimeobject windowsapp)
 
 # comctl32 v6 progress bar; ole32/shell32/uuid are in CMake's default MSVC libs.
 target_link_libraries(PdfToImagesWin32 PRIVATE comctl32)
