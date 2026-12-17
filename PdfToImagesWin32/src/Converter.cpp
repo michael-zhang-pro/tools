@@ -10,7 +10,9 @@
 #include <roapi.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 
 using namespace winrt;
@@ -173,7 +175,11 @@ winrt::fire_and_forget RunAsync(ConversionJob* job, DWORD threadId)
     }
 
     if (result == 1 && job->cancel.load()) result = 0;
-    PostMessageW(job->options.notifyHwnd, WM_APP_DONE, static_cast<WPARAM>(result), 0);
+    if (job->options.notifyHwnd)
+    {
+        PostMessageW(job->options.notifyHwnd, WM_APP_DONE, static_cast<WPARAM>(result), 0);
+    }
+    job->completion.set_value(result);
 
     // Unblock the STA message pump once the coroutine has fully finished.
     ::PostThreadMessageW(threadId, WM_QUIT, 0, 0);
@@ -192,7 +198,6 @@ DWORD WINAPI ThreadProc(LPVOID parameter)
     const DWORD threadId = ::GetCurrentThreadId();
     RunAsync(job, threadId);
 
-    // C++/WinRT posts STA continuations to this thread's message queue.
     MSG msg{};
     while (::GetMessageW(&msg, nullptr, 0, 0) > 0)
     {
@@ -200,6 +205,27 @@ DWORD WINAPI ThreadProc(LPVOID parameter)
         ::DispatchMessageW(&msg);
     }
     return 0;
+}
+
+int RunCli(const ConvertOptions& options)
+{
+    auto job = std::make_unique<ConversionJob>();
+    job->options = options;
+    job->options.notifyHwnd = nullptr;
+    auto completion = job->completion.get_future();
+
+    ApartmentScope apartment;
+    const DWORD threadId = ::GetCurrentThreadId();
+    RunAsync(job.get(), threadId);
+
+    MSG msg{};
+    while (completion.wait_for(std::chrono::seconds(0)) != std::future_status::ready &&
+           ::GetMessageW(&msg, nullptr, 0, 0) > 0)
+    {
+        ::TranslateMessage(&msg);
+        ::DispatchMessageW(&msg);
+    }
+    return completion.get();
 }
 
 } // namespace Converter

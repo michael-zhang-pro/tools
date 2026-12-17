@@ -1,41 +1,65 @@
-#include "Common.h"
-#include <objbase.h>
 #include "AppWindow.h"
+#include "Converter.h"
 
-#include <commctrl.h>
+#include <objbase.h>
+#include <shellapi.h>
 
-int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
+namespace
 {
-    // IFileDialog / shell drag-drop / C++/WinRT activation all need COM on the UI thread.
-    ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+int RunCli(int argc, LPWSTR* argv)
+{
+    // pdf_to_images --cli <pdf> <prefix> <dpi> <format> <outdir>
+    if (argc < 7) return 2;
 
-    INITCOMMONCONTROLSEX icc{};
-    icc.dwSize = sizeof(icc);
-    icc.dwICC = ICC_STANDARD_CLASSES | ICC_PROGRESS_CLASS;
-    ::InitCommonControlsEx(&icc);
+    ConvertOptions options;
+    options.pdfPath = argv[2];
+    options.prefix = argv[3];
+    options.dpi = _wtoi(argv[4]);
+    options.format = ParseFormat(argv[5]);
+    options.outputDir = argv[6];
 
-    if (!AppWindow::Register(hInst))
+    if (options.pdfPath.empty() || !IsPdfPath(options.pdfPath) || options.dpi < 50 || options.dpi > 1200)
+        return 2;
+    if (options.prefix.empty()) options.prefix = L"page";
+
+    if (!options.outputDir.empty())
+        ::CreateDirectoryW(options.outputDir.c_str(), nullptr);
+
+    return Converter::RunCli(options);
+}
+} // namespace
+
+int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
+{
+    int argc = 0;
+    LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+    if (!argv) return 2;
+
+    int result = 0;
+    bool cli = argc >= 2 && _wcsicmp(argv[1], L"--cli") == 0;
+    if (cli)
     {
-        MessageBoxW(nullptr, L"窗口类注册失败。", L"PDF 转图片", MB_ICONERROR);
+        result = RunCli(argc, argv);
+    }
+    else
+    {
+        ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+        if (!AppWindow::Register(hInstance)) result = 3;
+        else if (!AppWindow::Create(hInstance, nCmdShow)) result = 4;
+        else
+        {
+            MSG msg{};
+            while (::GetMessageW(&msg, nullptr, 0, 0) > 0)
+            {
+                ::TranslateMessage(&msg);
+                ::DispatchMessageW(&msg);
+            }
+        }
+
         ::CoUninitialize();
-        return 1;
     }
 
-    HWND hwnd = AppWindow::Create(hInst, nCmdShow);
-    if (!hwnd)
-    {
-        MessageBoxW(nullptr, L"窗口创建失败。", L"PDF 转图片", MB_ICONERROR);
-        ::CoUninitialize();
-        return 1;
-    }
-
-    MSG msg{};
-    while (::GetMessageW(&msg, nullptr, 0, 0) > 0)
-    {
-        ::TranslateMessage(&msg);
-        ::DispatchMessageW(&msg);
-    }
-
-    ::CoUninitialize();
-    return static_cast<int>(msg.wParam);
+    ::LocalFree(argv);
+    return result;
 }

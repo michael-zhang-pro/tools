@@ -3,8 +3,8 @@
 
 #include <commctrl.h>
 #include <objbase.h>
-#include <shobjidl_core.h>
 #include <shellapi.h>
+#include <shobjidl_core.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -39,12 +39,10 @@ bool PickFile(HWND owner, bool folder, const wchar_t* title, std::wstring& resul
             dialog->SetFileTypes(2, filters);
             dialog->SetFileTypeIndex(0);
         }
-
         if (FAILED(dialog->Show(owner))) break;
 
         IShellItem* item = nullptr;
         if (FAILED(dialog->GetResult(&item))) break;
-
         PWSTR path = nullptr;
         hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
         if (SUCCEEDED(hr) && path)
@@ -87,20 +85,19 @@ bool AppWindow::Register(HINSTANCE hInst)
     wc.hInstance = hInst;
     wc.hIcon = ::LoadIconW(nullptr, IDI_APPLICATION);
     wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = ::CreateSolidBrush(CLR_BG);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wc.lpszClassName = L"PdfToImagesWin32";
     return ::RegisterClassW(&wc) != 0;
 }
 
 HWND AppWindow::Create(HINSTANCE hInst, int nCmdShow)
 {
-    // Target desktop window size is roughly 880x560 including chrome.
     RECT nonClient{0, 0, 0, 0};
     ::AdjustWindowRectEx(&nonClient, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    const int clientWidth = 880 - (nonClient.right - nonClient.left);
-    const int clientHeight = 560 - (nonClient.bottom - nonClient.top);
+    const int clientWidth = 1000 - (nonClient.right - nonClient.left);
+    const int clientHeight = 640 - (nonClient.bottom - nonClient.top);
 
-    HWND hwnd = ::CreateWindowExW(0, L"PdfToImagesWin32", L"PDF 逐页导出图片",
+    HWND hwnd = ::CreateWindowExW(0, L"PdfToImagesWin32", L"PDF 逐页导出",
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
         clientWidth, clientHeight, nullptr, nullptr, hInst, nullptr);
     if (!hwnd) return nullptr;
@@ -122,7 +119,6 @@ LRESULT CALLBACK AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
     {
         self = reinterpret_cast<AppWindow*>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     }
-
     if (!self) return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 
     switch (msg)
@@ -131,55 +127,54 @@ LRESULT CALLBACK AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         self->OnCreate(reinterpret_cast<HINSTANCE>(
             reinterpret_cast<CREATESTRUCTW*>(lParam)->hInstance));
         return 0;
-
     case WM_SIZE:
         self->OnSize(LOWORD(lParam), HIWORD(lParam));
         return 0;
-
     case WM_PAINT:
         self->OnPaint();
         return 0;
-
     case WM_ERASEBKGND:
         return 1;
-
     case WM_COMMAND:
         self->OnCommand(wParam, lParam);
         return 0;
-
+    case WM_DRAWITEM:
+        self->OnDrawItem(reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
+        return TRUE;
+    case WM_CTLCOLORSTATIC:
+    {
+        HDC hdc = reinterpret_cast<HDC>(wParam);
+        ::SetTextColor(hdc, CLR_TEXT);
+        ::SetBkMode(hdc, TRANSPARENT);
+        return reinterpret_cast<LRESULT>(::GetStockObject(NULL_BRUSH));
+    }
     case WM_APP_PROGRESS:
         self->OnProgress(static_cast<int>(wParam));
         return 0;
-
     case WM_APP_STATUS:
     {
         auto* text = reinterpret_cast<std::wstring*>(lParam);
         if (text) { self->OnStatus(*text); delete text; }
         return 0;
     }
-
     case WM_APP_LOG:
     {
         auto* text = reinterpret_cast<std::wstring*>(lParam);
         if (text) { self->OnLog(*text); delete text; }
         return 0;
     }
-
     case WM_APP_DROPFILES:
     {
         auto* paths = reinterpret_cast<std::vector<std::wstring>*>(lParam);
         if (paths) { self->OnDroppedFiles(*paths); delete paths; }
         return 0;
     }
-
     case WM_APP_DONE:
         self->OnDone(static_cast<int>(wParam));
         return 0;
-
     case WM_CLOSE:
         ::DestroyWindow(hwnd);
         return 0;
-
     case WM_DESTROY:
         self->Shutdown();
         ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
@@ -187,19 +182,22 @@ LRESULT CALLBACK AppWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
         ::PostQuitMessage(0);
         return 0;
     }
-
     return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
 void AppWindow::OnCreate(HINSTANCE hInst)
 {
     m_font = MakeFont(10, false);
-    m_titleFont = MakeFont(20, true);
+    m_titleFont = MakeFont(27, true);
+    m_kickerFont = MakeFont(9, false);
+    m_dropTitleFont = MakeFont(23, true);
+    m_dropSubFont = MakeFont(11, false);
+    m_smallFont = MakeFont(9, false);
 
     m_dropZone = DropZone::Create(m_hwnd, 0, 0, 0, 0);
     m_selectBtn = ::CreateWindowExW(0, L"BUTTON", L"选择 PDF",
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
-        0, 0, 120, 32, m_dropZone,
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
+        0, 0, 136, 34, m_dropZone,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_SELECT_PDF_BTN)),
         hInst, nullptr);
 
@@ -207,23 +205,22 @@ void AppWindow::OnCreate(HINSTANCE hInst)
     {
         return ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", text,
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP | extraStyle,
-            0, 0, 100, 26, m_hwnd,
+            0, 0, 100, 28, m_hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), hInst, nullptr);
     };
     auto newButton = [&](const wchar_t* text, int id) -> HWND
     {
         return ::CreateWindowExW(0, L"BUTTON", text,
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON | WS_TABSTOP,
-            0, 0, 80, 26, m_hwnd,
+            WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
+            0, 0, 80, 30, m_hwnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), hInst, nullptr);
     };
 
     m_prefixEdit = newEdit(L"page", 0, IDC_PREFIX_EDIT);
     m_dpiEdit = newEdit(L"300", ES_NUMBER, IDC_DPI_EDIT);
-
     m_formatCombo = ::CreateWindowExW(0, L"COMBOBOX", nullptr,
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS | WS_VSCROLL,
-        0, 0, 120, 160, m_hwnd,
+        0, 0, 120, 180, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_FORMAT_COMBO)), hInst, nullptr);
     for (ImageFormat format : {ImageFormat::Png, ImageFormat::Jpeg, ImageFormat::Bmp,
                                ImageFormat::Tiff, ImageFormat::Gif})
@@ -236,78 +233,76 @@ void AppWindow::OnCreate(HINSTANCE hInst)
     wchar_t currentDir[MAX_PATH]{};
     ::GetCurrentDirectoryW(MAX_PATH, currentDir);
     m_outDirEdit = newEdit(currentDir, ES_READONLY, IDC_OUTDIR_EDIT);
-    m_browseBtn = newButton(L"浏览...", IDC_BROWSE_OUT_BTN);
+    m_browseBtn = newButton(L"选择目录", IDC_BROWSE_OUT_BTN);
 
     m_progress = ::CreateWindowExW(0, PROGRESS_CLASS, nullptr,
-        WS_CHILD | WS_VISIBLE | PBS_SMOOTH, 0, 0, 200, 18, m_hwnd,
+        WS_CHILD | WS_VISIBLE | PBS_SMOOTH, 0, 0, 200, 14, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_PROGRESS)), hInst, nullptr);
-    m_status = ::CreateWindowExW(0, L"STATIC", L"就绪",
-        WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 200, 20, m_hwnd,
+    m_status = ::CreateWindowExW(0, L"STATIC", L"等待拖入 PDF",
+        WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 200, 22, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_STATUS_TEXT)), hInst, nullptr);
     m_log = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", nullptr,
         WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL |
-        WS_VSCROLL | WS_HSCROLL, 0, 0, 200, 48, m_hwnd,
+        WS_VSCROLL | WS_HSCROLL, 0, 0, 200, 60, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_LOG_EDIT)), hInst, nullptr);
     m_cancelBtn = newButton(L"取消", IDC_CANCEL_BTN);
     ::EnableWindow(m_cancelBtn, FALSE);
 
-    m_startBtn = ::CreateWindowExW(0, L"BUTTON", L"开始转换",
-        WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON | WS_TABSTOP,
-        0, 0, 140, 32, m_hwnd,
+    m_startBtn = ::CreateWindowExW(0, L"BUTTON", L"开始导出",
+        WS_CHILD | WS_VISIBLE | BS_OWNERDRAW | WS_TABSTOP,
+        0, 0, 140, 40, m_hwnd,
         reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_START_BTN)), hInst, nullptr);
 
-    for (HWND control : {m_selectBtn, m_prefixEdit, m_dpiEdit, m_formatCombo,
-                         m_outDirEdit, m_browseBtn, m_status, m_log,
-                         m_cancelBtn, m_startBtn})
-    {
+    for (HWND control : {m_prefixEdit, m_dpiEdit, m_formatCombo, m_outDirEdit})
         ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(m_font), TRUE);
-    }
+    ::SendMessageW(m_status, WM_SETFONT, reinterpret_cast<WPARAM>(m_font), TRUE);
+    ::SendMessageW(m_log, WM_SETFONT, reinterpret_cast<WPARAM>(m_smallFont), TRUE);
 
     RECT client{};
     ::GetClientRect(m_hwnd, &client);
     OnSize(client.right, client.bottom);
-    OnStatus(L"就绪");
+    OnStatus(L"等待拖入 PDF");
 }
 
 void AppWindow::OnSize(int width, int height)
 {
-    constexpr int margin = 24;
-    constexpr int gap = 24;
-    constexpr int bottomHeight = 124;
+    constexpr int margin = 28;
+    constexpr int gap = 26;
+    constexpr int bottomHeight = 150;
 
     const int contentTop = m_headerH;
     int contentHeight = height - m_headerH - bottomHeight;
-    if (contentHeight < 140) contentHeight = 140;
+    if (contentHeight < 150) contentHeight = 150;
 
     const int availableWidth = width - margin * 2 - gap;
-    const int dropWidth = static_cast<int>(availableWidth * 0.6);
+    const int dropWidth = static_cast<int>(availableWidth * 0.58);
     m_setX = margin + dropWidth + gap;
     m_setW = width - margin - m_setX;
-    if (m_setW < 240) m_setW = 240;
+    if (m_setW < 280) m_setW = 280;
 
     m_settingsRect = RECT{m_setX, contentTop, m_setX + m_setW, contentTop + contentHeight};
     m_bottomTop = height - bottomHeight;
 
     Move(m_dropZone, margin, contentTop, dropWidth, contentHeight);
-    Move(m_selectBtn, (dropWidth - 120) / 2, contentHeight / 2 + 8, 120, 32);
+    Move(m_selectBtn, (dropWidth - 136) / 2, contentHeight - 58, 136, 34);
 
-    constexpr int labelWidth = 64;
-    m_rowY[0] = contentTop + 58;
-    m_rowY[1] = m_rowY[0] + 52;
-    m_rowY[2] = m_rowY[1] + 52;
-    m_rowY[3] = m_rowY[2] + 52;
+    constexpr int labelWidth = 96;
+    m_rowY[0] = contentTop + 84;
+    m_rowY[1] = m_rowY[0] + 58;
+    m_rowY[2] = m_rowY[1] + 58;
+    m_rowY[3] = m_rowY[2] + 58;
 
-    Move(m_prefixEdit, m_setX + labelWidth, m_rowY[0], 120, 26);
-    Move(m_dpiEdit, m_setX + labelWidth, m_rowY[1], 120, 26);
-    Move(m_formatCombo, m_setX + labelWidth, m_rowY[2], 120, 26);
-    Move(m_outDirEdit, m_setX + labelWidth, m_rowY[3], m_setW - labelWidth - 88, 26);
-    Move(m_browseBtn, m_setX + m_setW - 80, m_rowY[3], 80, 26);
-    Move(m_startBtn, m_setX, contentTop + contentHeight - 48, 140, 32);
+    Move(m_prefixEdit, m_setX + labelWidth, m_rowY[0], m_setW - labelWidth - 20, 28);
+    Move(m_dpiEdit, m_setX + labelWidth, m_rowY[1], 96, 28);
+    Move(m_formatCombo, m_setX + labelWidth, m_rowY[2], m_setW - labelWidth - 20, 28);
+    Move(m_outDirEdit, m_setX + labelWidth, m_rowY[3], m_setW - labelWidth - 100, 28);
+    Move(m_browseBtn, m_setX + m_setW - 88, m_rowY[3], 88, 28);
+    Move(m_startBtn, m_setX, contentTop + contentHeight - 52, m_setW, 40);
 
-    Move(m_progress, margin, m_bottomTop + 16, width - margin * 2 - 100, 18);
-    Move(m_cancelBtn, width - margin - 88, m_bottomTop + 10, 88, 28);
-    Move(m_status, margin, m_bottomTop + 44, width - margin * 2, 20);
-    Move(m_log, margin, m_bottomTop + 68, width - margin * 2, bottomHeight - 76);
+    Move(m_progress, margin, m_bottomTop + 14, width - margin * 2 - 112, 14);
+    Move(m_cancelBtn, width - margin - 104, m_bottomTop + 8, 104, 30);
+    Move(m_status, margin, m_bottomTop + 36, width - margin * 2, 22);
+    Move(m_log, margin, m_bottomTop + 62, width - margin * 2, bottomHeight - 70);
 
     ::InvalidateRect(m_hwnd, nullptr, FALSE);
 }
@@ -316,35 +311,42 @@ void AppWindow::OnPaint() const
 {
     PAINTSTRUCT ps;
     HDC hdc = ::BeginPaint(m_hwnd, &ps);
-    RECT client;
+    RECT client{};
     ::GetClientRect(m_hwnd, &client);
-
-    HFONT original = static_cast<HFONT>(::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT)));
-    ::SetBkMode(hdc, TRANSPARENT);
 
     HBRUSH background = ::CreateSolidBrush(CLR_BG);
     ::FillRect(hdc, &client, background);
     ::DeleteObject(background);
 
-    // Quiet bottom strip: progress + status + log.
-    HBRUSH strip = ::CreateSolidBrush(RGB(255, 255, 255));
+    HBRUSH strip = ::CreateSolidBrush(CLR_WHITE);
     RECT bottom{0, m_bottomTop, client.right, client.bottom};
     ::FillRect(hdc, &bottom, strip);
     ::DeleteObject(strip);
 
-    // Header title.
+    RECT accent{28, 22, 32, 66};
+    HBRUSH accentBrush = ::CreateSolidBrush(CLR_ACCENT);
+    ::FillRect(hdc, &accent, accentBrush);
+    ::DeleteObject(accentBrush);
+
+    HFONT original = static_cast<HFONT>(::SelectObject(hdc, m_font));
+    ::SetBkMode(hdc, TRANSPARENT);
+
     ::SelectObject(hdc, m_titleFont);
     ::SetTextColor(hdc, CLR_TEXT);
-    RECT title{24, 8, client.right - 24, 40};
-    ::DrawTextW(hdc, L"PDF 逐页导出图片", -1, &title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-    ::SelectObject(hdc, m_font);
-    ::SetTextColor(hdc, CLR_MUTED);
-    RECT subtitle{24, 38, client.right - 24, 56};
-    ::DrawTextW(hdc, L"逐页导出 · 同名文件将被覆盖", -1, &subtitle,
+    RECT title{46, 12, client.right - 220, 50};
+    ::DrawTextW(hdc, L"PDF 逐页导出", -1, &title,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-    // One-pixel separators keep the layout calm and structured.
+    ::SelectObject(hdc, m_kickerFont);
+    ::SetTextColor(hdc, CLR_MUTED);
+    RECT subtitle{48, 55, client.right - 220, 76};
+    ::DrawTextW(hdc, L"把一叠页面，整理成一组干净的图片", -1, &subtitle,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+    RECT hint{client.right - 250, 34, client.right - 28, 58};
+    ::DrawTextW(hdc, L"WINDOWS 原生 · 无需额外 PDF 引擎", -1, &hint,
+        DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+
     HPEN line = ::CreatePen(PS_SOLID, 1, CLR_BORDER);
     HPEN oldPen = static_cast<HPEN>(::SelectObject(hdc, line));
     ::MoveToEx(hdc, 0, m_headerH - 1, nullptr);
@@ -354,27 +356,73 @@ void AppWindow::OnPaint() const
     ::SelectObject(hdc, oldPen);
     ::DeleteObject(line);
 
-    // Settings panel and its field labels.
     HBRUSH panel = ::CreateSolidBrush(CLR_PANEL_BG);
     ::FillRect(hdc, &m_settingsRect, panel);
     ::DeleteObject(panel);
     DrawOutline(hdc, m_settingsRect, CLR_BORDER);
 
+    ::SelectObject(hdc, m_font);
     ::SetTextColor(hdc, CLR_TEXT);
-    RECT panelTitle{m_settingsRect.left + 12, m_settingsRect.top + 10,
-        m_settingsRect.right - 12, m_settingsRect.top + 34};
+    RECT panelTitle{m_settingsRect.left + 18, m_settingsRect.top + 16,
+        m_settingsRect.right - 18, m_settingsRect.top + 40};
     ::DrawTextW(hdc, L"导出设置", -1, &panelTitle, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
+    ::SelectObject(hdc, oldPen);
+    oldPen = static_cast<HPEN>(::SelectObject(hdc, line));
+    ::MoveToEx(hdc, m_settingsRect.left + 18, m_settingsRect.top + 50, nullptr);
+    ::LineTo(hdc, m_settingsRect.right - 18, m_settingsRect.top + 50);
+    ::SelectObject(hdc, oldPen);
+
     ::SetTextColor(hdc, CLR_MUTED);
-    const wchar_t* labels[] = {L"前缀", L"DPI", L"格式", L"输出目录"};
+    ::SelectObject(hdc, m_smallFont);
+    const wchar_t* labels[] = {L"文件名前缀", L"渲染 DPI", L"图片格式", L"输出目录"};
     for (int i = 0; i < 4; ++i)
     {
-        RECT label{m_setX, m_rowY[i] - 24, m_setX + 58, m_rowY[i]};
+        RECT label{m_setX + 8, m_rowY[i] - 24, m_setX + 120, m_rowY[i] - 4};
         ::DrawTextW(hdc, labels[i], -1, &label, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     }
 
+    RECT note{m_setX + 8, m_rowY[3] + 36, m_setX + 120, m_rowY[3] + 54};
+    ::DrawTextW(hdc, L"同名文件会被覆盖", -1, &note,
+        DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
     ::SelectObject(hdc, original);
     ::EndPaint(m_hwnd, &ps);
+}
+
+void AppWindow::OnDrawItem(const DRAWITEMSTRUCT* item) const
+{
+    if (!item || item->CtlType != ODT_BUTTON) return;
+    HDC hdc = item->hDC;
+    RECT rc = item->rcItem;
+    const bool disabled = (item->itemState & ODS_DISABLED) != 0;
+    const bool primary = item->CtlID == IDC_START_BTN;
+    const bool selectButton = item->CtlID == IDC_SELECT_PDF_BTN;
+
+    COLORREF fill = disabled ? CLR_FAINT : primary ? CLR_ACCENT : CLR_WHITE;
+    COLORREF border = disabled ? CLR_FAINT : primary ? CLR_ACCENT_DARK : CLR_BORDER;
+    COLORREF text = disabled ? CLR_MUTED : primary ? CLR_WHITE : CLR_TEXT;
+
+    LOGBRUSH brush{BS_SOLID, fill, 0};
+    HBRUSH oldBrush = static_cast<HBRUSH>(::SelectObject(hdc, ::CreateBrushIndirect(&brush)));
+    HPEN pen = ::CreatePen(PS_SOLID, selectButton ? 2 : 1, border);
+    HPEN oldPen = static_cast<HPEN>(::SelectObject(hdc, pen));
+    ::RoundRect(hdc, rc.left, rc.top, rc.right, rc.bottom, 10, 10);
+    ::SelectObject(hdc, oldBrush);
+    ::DeleteObject(pen);
+
+    wchar_t label[80]{};
+    ::GetWindowTextW(item->hwndItem, label, 80);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, text);
+    HFONT oldFont = static_cast<HFONT>(::SelectObject(hdc, m_font));
+    ::DrawTextW(hdc, label, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    ::SelectObject(hdc, oldFont);
+
+    if (item->itemState & ODS_FOCUS)
+        ::DrawFocusRect(hdc, &rc);
+
+    ::SelectObject(hdc, oldPen);
 }
 
 std::wstring AppWindow::TextOf(HWND control) const
@@ -414,7 +462,6 @@ void AppWindow::OnLog(const std::wstring& text) const
 {
     const int length = ::GetWindowTextLengthW(m_log);
     if (length > 8000) ::SetWindowTextW(m_log, L"");
-
     const int current = ::GetWindowTextLengthW(m_log);
     ::SendMessageW(m_log, EM_SETSEL, static_cast<WPARAM>(current), static_cast<LPARAM>(current));
     std::wstring line = text + L"\r\n";
@@ -427,7 +474,7 @@ void AppWindow::SetPdf(const std::wstring& path)
     m_pdfPath = path;
     DropZone::SetSelectedPath(m_dropZone, path);
     OnLog(L"已选择文件: " + path);
-    OnStatus(L"就绪");
+    OnStatus(L"已就绪，点击“开始导出”");
 }
 
 void AppWindow::ChoosePdf()
@@ -440,9 +487,7 @@ void AppWindow::ChooseOutputDir()
 {
     std::wstring path;
     if (PickFile(m_hwnd, true, L"选择输出目录", path))
-    {
         ::SetWindowTextW(m_outDirEdit, path.c_str());
-    }
 }
 
 void AppWindow::OnDroppedFiles(const std::vector<std::wstring>& paths)
@@ -451,14 +496,12 @@ void AppWindow::OnDroppedFiles(const std::vector<std::wstring>& paths)
     {
         const DWORD attributes = ::GetFileAttributesW(path.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES) continue;
-
         if (attributes & FILE_ATTRIBUTE_DIRECTORY)
         {
             std::wstring pattern = path;
             if (!pattern.empty() && pattern.back() != L'\\' && pattern.back() != L'/')
                 pattern += L'\\';
             pattern += L"*.pdf";
-
             WIN32_FIND_DATAW found{};
             HANDLE search = ::FindFirstFileW(pattern.c_str(), &found);
             if (search != INVALID_HANDLE_VALUE)
@@ -475,8 +518,6 @@ void AppWindow::OnDroppedFiles(const std::vector<std::wstring>& paths)
             return;
         }
     }
-
-    // Non-PDF drops are rejected with an explicit hint.
     MessageBoxW(m_hwnd, L"未找到 PDF 文件。请拖入 PDF 文件，或拖入包含 PDF 的文件夹。",
         L"PDF 转图片", MB_ICONWARNING | MB_OK);
 }
@@ -557,14 +598,12 @@ void AppWindow::OnDone(int result)
     {
         if (m_job->thread)
         {
-            // WM_APP_DONE is posted as the worker's last action, so this is brief.
             ::WaitForSingleObject(m_job->thread, 5000);
             ::CloseHandle(m_job->thread);
             m_job->thread = nullptr;
         }
         m_job.reset();
     }
-
     ::EnableWindow(m_cancelBtn, FALSE);
     ::EnableWindow(m_startBtn, TRUE);
     ::EnableWindow(m_selectBtn, TRUE);
@@ -599,7 +638,9 @@ void AppWindow::Shutdown()
         }
         m_job.reset();
     }
-
-    if (m_font) ::DeleteObject(m_font);
-    if (m_titleFont) ::DeleteObject(m_titleFont);
+    for (HFONT font : {m_font, m_titleFont, m_kickerFont,
+                       m_dropTitleFont, m_dropSubFont, m_smallFont})
+    {
+        if (font) ::DeleteObject(font);
+    }
 }

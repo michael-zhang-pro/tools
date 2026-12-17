@@ -5,6 +5,8 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cwchar>
+#include <future>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,15 +32,19 @@ constexpr UINT WM_APP_DONE      = WM_APP + 4; // wParam = 1 ok / 0 cancelled / -
 constexpr UINT WM_APP_DROPFILES = WM_APP + 5; // lParam = new std::vector<std::wstring>*
 
 // ------------------------------------------------------------------- palette
-constexpr COLORREF CLR_BG         = RGB(245, 243, 238); // #F5F3EE
-constexpr COLORREF CLR_TEXT       = RGB( 23,  33,  43); // #17212B
-constexpr COLORREF CLR_ACCENT     = RGB( 47, 111, 237); // #2F6FED
-constexpr COLORREF CLR_SUCCESS    = RGB( 27, 158, 119); // #1B9E77
-constexpr COLORREF CLR_BORDER     = RGB(216, 222, 233); // #D8DEE9
-constexpr COLORREF CLR_MUTED      = RGB(110, 122, 138);
-constexpr COLORREF CLR_DROP_BG    = RGB(255, 255, 255);
-constexpr COLORREF CLR_DROP_HOVER = RGB(234, 241, 254);
-constexpr COLORREF CLR_PANEL_BG   = RGB(250, 249, 246);
+// Warm paper + ink brown, inspired by architectural print advertising.
+constexpr COLORREF CLR_BG         = RGB(238, 235, 228); // #EEEBE4
+constexpr COLORREF CLR_TEXT       = RGB( 58,  41,  31); // #3A291F
+constexpr COLORREF CLR_ACCENT     = RGB(133,  85,  45); // #85552D
+constexpr COLORREF CLR_ACCENT_DARK= RGB( 99,  62,  32); // #633E20
+constexpr COLORREF CLR_SUCCESS    = RGB( 70, 111,  78);
+constexpr COLORREF CLR_BORDER     = RGB(203, 194, 180);
+constexpr COLORREF CLR_MUTED      = RGB(112, 102,  91);
+constexpr COLORREF CLR_FAINT      = RGB(216, 208, 196);
+constexpr COLORREF CLR_DROP_BG    = RGB(248, 246, 241);
+constexpr COLORREF CLR_DROP_HOVER = RGB(236, 219, 198);
+constexpr COLORREF CLR_PANEL_BG   = RGB(247, 245, 240);
+constexpr COLORREF CLR_WHITE      = RGB(255, 255, 255);
 
 // -------------------------------------------------------------------- formats
 enum class ImageFormat { Png, Jpeg, Bmp, Tiff, Gif };
@@ -47,15 +53,14 @@ inline const wchar_t* FormatName(ImageFormat f)
 {
     switch (f)
     {
-    case ImageFormat::Jpeg: return L"JPEG";
-    case ImageFormat::Bmp:  return L"BMP";
-    case ImageFormat::Tiff: return L"TIFF";
-    case ImageFormat::Gif:  return L"GIF";
-    default:                return L"PNG";
+    case ImageFormat::Jpeg: return L"JPEG (.jpg)";
+    case ImageFormat::Bmp:  return L"BMP (.bmp)";
+    case ImageFormat::Tiff: return L"TIFF (.tif)";
+    case ImageFormat::Gif:  return L"GIF (.gif)";
+    default:                return L"PNG (.png)";
     }
 }
 
-// The contract fixes these extensions (note jpg / tif, not jpeg / tiff).
 inline const wchar_t* FormatExt(ImageFormat f)
 {
     switch (f)
@@ -68,12 +73,23 @@ inline const wchar_t* FormatExt(ImageFormat f)
     }
 }
 
+inline ImageFormat ParseFormat(const std::wstring& text)
+{
+    if (_wcsicmp(text.c_str(), L"JPG") == 0 || _wcsicmp(text.c_str(), L"JPEG") == 0)
+        return ImageFormat::Jpeg;
+    if (_wcsicmp(text.c_str(), L"BMP") == 0) return ImageFormat::Bmp;
+    if (_wcsicmp(text.c_str(), L"TIF") == 0 || _wcsicmp(text.c_str(), L"TIFF") == 0)
+        return ImageFormat::Tiff;
+    if (_wcsicmp(text.c_str(), L"GIF") == 0) return ImageFormat::Gif;
+    return ImageFormat::Png;
+}
+
 inline bool IsPdfPath(const std::wstring& p)
 {
     return p.size() >= 4 && _wcsicmp(p.c_str() + p.size() - 4, L".pdf") == 0;
 }
 
-inline HFONT MakeFont(int pointSize, bool bold, const wchar_t* face = L"Segoe UI")
+inline HFONT MakeFont(int pointSize, bool bold, const wchar_t* face = L"Microsoft YaHei UI")
 {
     return CreateFontW(-MulDiv(pointSize, 96, 72), 0, 0, 0,
         bold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET,
@@ -84,12 +100,14 @@ inline HFONT MakeFont(int pointSize, bool bold, const wchar_t* face = L"Segoe UI
 // Ownership of the allocated object transfers to the window via PostMessage.
 inline void PostString(HWND hwnd, UINT msg, const std::wstring& text)
 {
+    if (!hwnd) return;
     auto* p = new std::wstring(text);
     if (!PostMessageW(hwnd, msg, 0, reinterpret_cast<LPARAM>(p))) delete p;
 }
 
 inline void PostPaths(HWND hwnd, UINT msg, std::vector<std::wstring>&& paths)
 {
+    if (!hwnd) return;
     auto* p = new std::vector<std::wstring>(std::move(paths));
     if (!PostMessageW(hwnd, msg, 0, reinterpret_cast<LPARAM>(p))) delete p;
 }
@@ -110,4 +128,5 @@ struct ConversionJob
     ConvertOptions options;
     std::atomic<bool> cancel{false};
     HANDLE thread = nullptr;
+    std::promise<int> completion;
 };

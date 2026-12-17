@@ -36,6 +36,17 @@ void SetHover(HWND hwnd, bool hover)
     }
 }
 
+void DrawOutline(HDC hdc, const RECT& r, COLORREF color)
+{
+    HBRUSH previous = static_cast<HBRUSH>(::SelectObject(hdc, ::GetStockObject(NULL_BRUSH)));
+    HPEN pen = ::CreatePen(PS_SOLID, 1, color);
+    HPEN oldPen = static_cast<HPEN>(::SelectObject(hdc, pen));
+    ::Rectangle(hdc, r.left, r.top, r.right, r.bottom);
+    ::SelectObject(hdc, oldPen);
+    ::SelectObject(hdc, previous);
+    ::DeleteObject(pen);
+}
+
 void DrawDashedRect(HDC hdc, const RECT& r, COLORREF color, int thickness, int dash, int gap)
 {
     HBRUSH brush = ::CreateSolidBrush(color);
@@ -56,6 +67,58 @@ void DrawDashedRect(HDC hdc, const RECT& r, COLORREF color, int thickness, int d
         ::FillRect(hdc, &right, brush);
     }
     ::DeleteObject(brush);
+}
+
+void DrawBlueprint(HDC hdc, const RECT& rc)
+{
+    HPEN pen = ::CreatePen(PS_SOLID, 1, CLR_FAINT);
+    HPEN old = static_cast<HPEN>(::SelectObject(hdc, pen));
+
+    const int step = 56;
+    for (int x = rc.left + step; x < rc.right - 20; x += step)
+    {
+        ::MoveToEx(hdc, x, rc.top + 18, nullptr);
+        ::LineTo(hdc, x, rc.bottom - 18);
+    }
+    for (int y = rc.top + step; y < rc.bottom - 20; y += step)
+    {
+        ::MoveToEx(hdc, rc.left + 18, y, nullptr);
+        ::LineTo(hdc, rc.right - 18, y);
+    }
+
+    const RECT room{rc.left + 46, rc.top + 52, rc.right - 46, rc.bottom - 128};
+    ::Rectangle(hdc, room.left, room.top, room.right, room.bottom);
+    ::MoveToEx(hdc, room.left, room.top + (room.bottom - room.top) * 2 / 5, nullptr);
+    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.top + (room.bottom - room.top) * 2 / 5);
+    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.bottom);
+    ::MoveToEx(hdc, room.left + (room.right - room.left) * 2 / 5, room.top, nullptr);
+    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.top + (room.bottom - room.top) * 2 / 5);
+
+    ::SelectObject(hdc, old);
+    ::DeleteObject(pen);
+}
+
+void DrawFileGlyph(HDC hdc, int cx, int cy, COLORREF color)
+{
+    HPEN pen = ::CreatePen(PS_SOLID, 2, color);
+    HPEN old = static_cast<HPEN>(::SelectObject(hdc, pen));
+    HBRUSH oldBrush = static_cast<HBRUSH>(::SelectObject(hdc, ::GetStockObject(NULL_BRUSH)));
+
+    RECT page{cx - 30, cy - 34, cx + 30, cy + 24};
+    ::RoundRect(hdc, page.left, page.top, page.right, page.bottom, 6, 6);
+    ::MoveToEx(hdc, cx + 14, page.top, nullptr);
+    ::LineTo(hdc, cx + 14, page.top + 14);
+    ::LineTo(hdc, page.right, page.top + 14);
+
+    ::MoveToEx(hdc, cx, cy + 32, nullptr);
+    ::LineTo(hdc, cx, cy + 56);
+    ::MoveToEx(hdc, cx - 10, cy + 46, nullptr);
+    ::LineTo(hdc, cx, cy + 56);
+    ::LineTo(hdc, cx + 10, cy + 46);
+
+    ::SelectObject(hdc, oldBrush);
+    ::SelectObject(hdc, old);
+    ::DeleteObject(pen);
 }
 
 void CollectPaths(IDataObject* object, std::vector<std::wstring>& out)
@@ -81,7 +144,6 @@ void CollectPaths(IDataObject* object, std::vector<std::wstring>& out)
     ::ReleaseStgMedium(&medium);
 }
 
-// IDropTarget gives us proper drag-over hover feedback in addition to WM_DROPFILES.
 class DropTargetImpl final : public IDropTarget
 {
     LONG refs_ = 1;
@@ -143,9 +205,7 @@ public:
         std::vector<std::wstring> paths;
         CollectPaths(object, paths);
         if (!paths.empty())
-        {
             PostPaths(::GetParent(hwnd_), WM_APP_DROPFILES, std::move(paths));
-        }
         return S_OK;
     }
 };
@@ -154,44 +214,57 @@ void Paint(HWND hwnd)
 {
     PAINTSTRUCT ps;
     HDC hdc = ::BeginPaint(hwnd, &ps);
-    RECT rc;
+    RECT rc{};
     ::GetClientRect(hwnd, &rc);
     const auto* data = GetData(hwnd);
     const bool hover = data && data->dragHover;
+    const int height = rc.bottom - rc.top;
 
     HBRUSH bg = ::CreateSolidBrush(hover ? CLR_DROP_HOVER : CLR_DROP_BG);
     ::FillRect(hdc, &rc, bg);
     ::DeleteObject(bg);
 
-    const RECT box{rc.left + 6, rc.top + 6, rc.right - 6, rc.bottom - 6};
-    DrawDashedRect(hdc, box, hover ? CLR_ACCENT : CLR_BORDER, 2, 10, 7);
+    DrawBlueprint(hdc, rc);
 
-    const int midY = (rc.top + rc.bottom) / 2;
+    const RECT box{rc.left + 8, rc.top + 8, rc.right - 8, rc.bottom - 8};
+    DrawDashedRect(hdc, box, hover ? CLR_ACCENT : CLR_FAINT, 2, 12, 8);
+
     HFONT original = static_cast<HFONT>(::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT)));
     ::SetBkMode(hdc, TRANSPARENT);
+
+    const int centerX = (rc.left + rc.right) / 2;
+    DrawFileGlyph(hdc, centerX, rc.top + static_cast<int>(height * 0.30),
+        hover ? CLR_ACCENT_DARK : CLR_ACCENT);
 
     if (data)
     {
         ::SelectObject(hdc, data->titleFont);
-        ::SetTextColor(hdc, hover ? CLR_ACCENT : CLR_TEXT);
-        RECT title{rc.left, midY - 82, rc.right, midY - 34};
+        ::SetTextColor(hdc, hover ? CLR_ACCENT_DARK : CLR_TEXT);
+        RECT title{rc.left + 20, rc.top + static_cast<int>(height * 0.42),
+            rc.right - 20, rc.top + static_cast<int>(height * 0.55)};
         ::DrawTextW(hdc, L"把 PDF 拖到这里", -1, &title,
             DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         ::SelectObject(hdc, data->subFont);
         ::SetTextColor(hdc, CLR_MUTED);
-        RECT sub{rc.left, midY - 32, rc.right, midY - 6};
-        ::DrawTextW(hdc, L"也可拖入文件夹", -1, &sub,
+        RECT sub{rc.left + 20, rc.top + static_cast<int>(height * 0.55),
+            rc.right - 20, rc.top + static_cast<int>(height * 0.63)};
+        ::DrawTextW(hdc, L"支持 PDF 文件，也支持包含 PDF 的文件夹", -1, &sub,
             DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-        if (!data->selectedPath.empty())
-        {
-            ::SelectObject(hdc, data->pathFont);
-            ::SetTextColor(hdc, CLR_SUCCESS);
-            RECT path{rc.left + 20, midY + 50, rc.right - 20, midY + 84};
-            ::DrawTextW(hdc, data->selectedPath.c_str(), -1, &path,
-                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        }
+        RECT pathBox{rc.left + 26, rc.bottom - 112, rc.right - 26, rc.bottom - 76};
+        HBRUSH pathBrush = ::CreateSolidBrush(hover ? CLR_WHITE : CLR_DROP_BG);
+        ::FillRect(hdc, &pathBox, pathBrush);
+        ::DeleteObject(pathBrush);
+        DrawOutline(hdc, pathBox, hover ? CLR_ACCENT : CLR_BORDER);
+
+        ::SelectObject(hdc, data->pathFont);
+        ::SetTextColor(hdc, data->selectedPath.empty() ? CLR_MUTED : CLR_SUCCESS);
+        RECT pathText{pathBox.left + 10, pathBox.top, pathBox.right - 10, pathBox.bottom};
+        const wchar_t* pathLabel = data->selectedPath.empty()
+            ? L"尚未选择文件" : data->selectedPath.c_str();
+        ::DrawTextW(hdc, pathLabel, -1, &pathText,
+            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
 
     ::SelectObject(hdc, original);
@@ -216,9 +289,9 @@ HWND DropZone::Create(HWND parent, int x, int y, int w, int h)
 {
     auto* data = new DropZoneData();
     data->parent = parent;
-    data->titleFont = MakeFont(20, true);
-    data->subFont = MakeFont(10, false);
-    data->pathFont = MakeFont(9, false);
+    data->titleFont = MakeFont(23, true);
+    data->subFont = MakeFont(11, false);
+    data->pathFont = MakeFont(10, false);
 
     auto instance = reinterpret_cast<HINSTANCE>(::GetWindowLongPtrW(parent, GWLP_HINSTANCE));
     HWND hwnd = ::CreateWindowExW(WS_EX_ACCEPTFILES, L"PdfDropZone", nullptr,
@@ -233,13 +306,10 @@ HWND DropZone::Create(HWND parent, int x, int y, int w, int h)
         return nullptr;
     }
 
-    // WM_DROPFILES fallback in addition to the IDropTarget registered below.
     ::DragAcceptFiles(hwnd, TRUE);
-
     auto* target = new DropTargetImpl(hwnd);
     const HRESULT hr = ::RegisterDragDrop(hwnd, target);
     target->Release();
-    // A failed registration is non-fatal: WM_DROPFILES still works.
     (void)hr;
     return hwnd;
 }
@@ -260,7 +330,7 @@ LRESULT CALLBACK DropZone::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
         auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
         ::SetWindowLongPtrW(hwnd, GWLP_USERDATA,
             reinterpret_cast<LONG_PTR>(create->lpCreateParams));
-        return ::DefWindowProcW(hwnd, msg, wParam, lParam);
+        return TRUE;
     }
 
     switch (msg)
@@ -268,15 +338,12 @@ LRESULT CALLBACK DropZone::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
     case WM_PAINT:
         Paint(hwnd);
         return 0;
-
     case WM_ERASEBKGND:
         return 1;
-
     case WM_COMMAND:
-        // The "选择 PDF" button lives inside this custom window.
-        ::SendMessageW(::GetParent(hwnd), WM_COMMAND, wParam, lParam);
+    case WM_DRAWITEM:
+        ::SendMessageW(::GetParent(hwnd), msg, wParam, lParam);
         return 0;
-
     case WM_DROPFILES:
     {
         SetHover(hwnd, false);
@@ -293,26 +360,23 @@ LRESULT CALLBACK DropZone::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
         }
         ::DragFinish(drop);
         if (!paths.empty())
-        {
             PostPaths(::GetParent(hwnd), WM_APP_DROPFILES, std::move(paths));
-        }
         return 0;
     }
-
     case WM_DESTROY:
     {
         ::RevokeDragDrop(hwnd);
-        if (auto* data = GetData(hwnd))
+        auto* data = GetData(hwnd);
+        if (data)
         {
-            ::DeleteObject(data->titleFont);
-            ::DeleteObject(data->subFont);
-            ::DeleteObject(data->pathFont);
+            if (data->titleFont) ::DeleteObject(data->titleFont);
+            if (data->subFont) ::DeleteObject(data->subFont);
+            if (data->pathFont) ::DeleteObject(data->pathFont);
             delete data;
         }
         ::SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
         return 0;
     }
     }
-
     return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }

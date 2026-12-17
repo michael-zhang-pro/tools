@@ -5,8 +5,8 @@
 
 #include <memory>
 
-// Native Win32 "document processing workspace": custom-drawn drop zone on the
-// left, quiet settings panel on the right, single status/log strip at bottom.
+// Native Win32 workspace: a large architectural drop zone on the left,
+// a quiet settings column on the right, and one status strip at the bottom.
 class AppWindow
 {
 public:
@@ -21,6 +21,7 @@ private:
     void OnSize(int width, int height);
     void OnPaint() const;
     void OnCommand(WPARAM wParam, LPARAM lParam);
+    void OnDrawItem(const DRAWITEMSTRUCT* item) const;
     void OnProgress(int percent) const;
     void OnStatus(const std::wstring& text) const;
     void OnLog(const std::wstring& text) const;
@@ -52,11 +53,15 @@ private:
 
     HFONT m_font = nullptr;
     HFONT m_titleFont = nullptr;
+    HFONT m_kickerFont = nullptr;
+    HFONT m_dropTitleFont = nullptr;
+    HFONT m_dropSubFont = nullptr;
+    HFONT m_smallFont = nullptr;
 
     std::wstring m_pdfPath;
     std::unique_ptr<ConversionJob> m_job;
 
-    int m_headerH = 60;
+    int m_headerH = 104;
     int m_bottomTop = 0;
     int m_setX = 0;
     int m_setW = 0;
