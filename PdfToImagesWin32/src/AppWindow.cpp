@@ -269,7 +269,7 @@ void AppWindow::OnSize(int width, int height)
 {
     constexpr int margin = 28;
     constexpr int gap = 26;
-    constexpr int bottomHeight = 150;
+    constexpr int bottomHeight = 120;
 
     const int contentTop = m_headerH;
     int contentHeight = height - m_headerH - bottomHeight;
@@ -288,17 +288,17 @@ void AppWindow::OnSize(int width, int height)
     Move(m_selectBtn, (dropWidth - 136) / 2, contentHeight - 58, 136, 34);
 
     constexpr int labelWidth = 96;
-    m_rowY[0] = contentTop + 72;
-    m_rowY[1] = m_rowY[0] + 42;
-    m_rowY[2] = m_rowY[1] + 42;
-    m_rowY[3] = m_rowY[2] + 42;
+    m_rowY[0] = contentTop + 66;
+    m_rowY[1] = m_rowY[0] + 56;
+    m_rowY[2] = m_rowY[1] + 56;
+    m_rowY[3] = m_rowY[2] + 56;
 
     Move(m_prefixEdit, m_setX + labelWidth, m_rowY[0], m_setW - labelWidth - 20, 28);
     Move(m_dpiEdit, m_setX + labelWidth, m_rowY[1], 96, 28);
     Move(m_formatCombo, m_setX + labelWidth, m_rowY[2], m_setW - labelWidth - 20, 28);
     Move(m_outDirEdit, m_setX + labelWidth, m_rowY[3], m_setW - labelWidth - 100, 28);
     Move(m_browseBtn, m_setX + m_setW - 88, m_rowY[3], 88, 28);
-    Move(m_startBtn, m_setX, contentTop + contentHeight - 42, m_setW, 36);
+    Move(m_startBtn, m_setX, contentTop + contentHeight - 48, m_setW, 38);
 
     Move(m_progress, margin, m_bottomTop + 14, width - margin * 2 - 112, 14);
     Move(m_cancelBtn, width - margin - 104, m_bottomTop + 8, 104, 30);
@@ -341,11 +341,11 @@ void AppWindow::OnPaint() const
     ::SelectObject(hdc, m_kickerFont);
     ::SetTextColor(hdc, CLR_MUTED);
     RECT subtitle{48, 55, client.right - 220, 76};
-    ::DrawTextW(hdc, L"把一叠页面，整理成一组干净的图片", -1, &subtitle,
+    ::DrawTextW(hdc, L"逐页导出，文件名自动编号", -1, &subtitle,
         DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
     RECT hint{client.right - 250, 34, client.right - 28, 58};
-    ::DrawTextW(hdc, L"WINDOWS 原生 · 无需额外 PDF 引擎", -1, &hint,
+    ::DrawTextW(hdc, L"无需额外 PDF 引擎", -1, &hint,
         DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 
     HPEN line = ::CreatePen(PS_SOLID, 1, CLR_BORDER);
@@ -354,8 +354,6 @@ void AppWindow::OnPaint() const
     ::LineTo(hdc, client.right, m_headerH - 1);
     ::MoveToEx(hdc, 0, m_bottomTop, nullptr);
     ::LineTo(hdc, client.right, m_bottomTop);
-    ::SelectObject(hdc, oldPen);
-    ::DeleteObject(line);
 
     HBRUSH panel = ::CreateSolidBrush(CLR_PANEL_BG);
     ::FillRect(hdc, &m_settingsRect, panel);
@@ -368,11 +366,10 @@ void AppWindow::OnPaint() const
         m_settingsRect.right - 18, m_settingsRect.top + 40};
     ::DrawTextW(hdc, L"导出设置", -1, &panelTitle, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-    ::SelectObject(hdc, oldPen);
-    oldPen = static_cast<HPEN>(::SelectObject(hdc, line));
     ::MoveToEx(hdc, m_settingsRect.left + 18, m_settingsRect.top + 50, nullptr);
     ::LineTo(hdc, m_settingsRect.right - 18, m_settingsRect.top + 50);
     ::SelectObject(hdc, oldPen);
+    ::DeleteObject(line);
 
     ::SetTextColor(hdc, CLR_MUTED);
     ::SelectObject(hdc, m_smallFont);

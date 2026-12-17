@@ -47,52 +47,27 @@ void DrawOutline(HDC hdc, const RECT& r, COLORREF color)
     ::DeleteObject(pen);
 }
 
-void DrawDashedRect(HDC hdc, const RECT& r, COLORREF color, int thickness, int dash, int gap)
+void DrawCornerMarks(HDC hdc, const RECT& r, COLORREF color)
 {
-    HBRUSH brush = ::CreateSolidBrush(color);
-    for (int x = r.left; x < r.right; x += dash + gap)
-    {
-        const long x2 = std::min<long>(x + dash, r.right);
-        RECT top{x, r.top, x2, r.top + thickness};
-        RECT bottom{x, r.bottom - thickness, x2, r.bottom};
-        ::FillRect(hdc, &top, brush);
-        ::FillRect(hdc, &bottom, brush);
-    }
-    for (int y = r.top + thickness; y < r.bottom - thickness; y += dash + gap)
-    {
-        const long y2 = std::min<long>(y + dash, r.bottom - thickness);
-        RECT left{r.left, y, r.left + thickness, y2};
-        RECT right{r.right - thickness, y, r.right, y2};
-        ::FillRect(hdc, &left, brush);
-        ::FillRect(hdc, &right, brush);
-    }
-    ::DeleteObject(brush);
-}
-
-void DrawBlueprint(HDC hdc, const RECT& rc)
-{
-    HPEN pen = ::CreatePen(PS_SOLID, 1, CLR_FAINT);
+    HPEN pen = ::CreatePen(PS_SOLID, 2, color);
     HPEN old = static_cast<HPEN>(::SelectObject(hdc, pen));
+    constexpr int len = 22;
 
-    const int step = 56;
-    for (int x = rc.left + step; x < rc.right - 20; x += step)
-    {
-        ::MoveToEx(hdc, x, rc.top + 18, nullptr);
-        ::LineTo(hdc, x, rc.bottom - 18);
-    }
-    for (int y = rc.top + step; y < rc.bottom - 20; y += step)
-    {
-        ::MoveToEx(hdc, rc.left + 18, y, nullptr);
-        ::LineTo(hdc, rc.right - 18, y);
-    }
+    ::MoveToEx(hdc, r.left, r.top + len, nullptr);
+    ::LineTo(hdc, r.left, r.top);
+    ::LineTo(hdc, r.left + len, r.top);
 
-    const RECT room{rc.left + 46, rc.top + 52, rc.right - 46, rc.bottom - 128};
-    ::Rectangle(hdc, room.left, room.top, room.right, room.bottom);
-    ::MoveToEx(hdc, room.left, room.top + (room.bottom - room.top) * 2 / 5, nullptr);
-    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.top + (room.bottom - room.top) * 2 / 5);
-    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.bottom);
-    ::MoveToEx(hdc, room.left + (room.right - room.left) * 2 / 5, room.top, nullptr);
-    ::LineTo(hdc, room.left + (room.right - room.left) * 2 / 5, room.top + (room.bottom - room.top) * 2 / 5);
+    ::MoveToEx(hdc, r.right - len, r.top, nullptr);
+    ::LineTo(hdc, r.right, r.top);
+    ::LineTo(hdc, r.right, r.top + len);
+
+    ::MoveToEx(hdc, r.left, r.bottom - len, nullptr);
+    ::LineTo(hdc, r.left, r.bottom);
+    ::LineTo(hdc, r.left + len, r.bottom);
+
+    ::MoveToEx(hdc, r.right - len, r.bottom, nullptr);
+    ::LineTo(hdc, r.right, r.bottom);
+    ::LineTo(hdc, r.right, r.bottom - len);
 
     ::SelectObject(hdc, old);
     ::DeleteObject(pen);
@@ -224,16 +199,9 @@ void Paint(HWND hwnd)
     ::FillRect(hdc, &rc, bg);
     ::DeleteObject(bg);
 
-    DrawBlueprint(hdc, rc);
-
     const RECT box{rc.left + 8, rc.top + 8, rc.right - 8, rc.bottom - 8};
-    DrawDashedRect(hdc, box, hover ? CLR_ACCENT : CLR_FAINT, 2, 12, 8);
-
-    RECT textBand{rc.left + 18, rc.top + static_cast<int>(height * 0.38),
-        rc.right - 18, rc.top + static_cast<int>(height * 0.63)};
-    HBRUSH band = ::CreateSolidBrush(hover ? CLR_DROP_HOVER : CLR_DROP_BG);
-    ::FillRect(hdc, &textBand, band);
-    ::DeleteObject(band);
+    DrawOutline(hdc, box, CLR_FAINT);
+    DrawCornerMarks(hdc, box, hover ? CLR_ACCENT : CLR_BORDER);
 
     HFONT original = static_cast<HFONT>(::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT)));
     ::SetBkMode(hdc, TRANSPARENT);

@@ -61,7 +61,7 @@ private:
     std::wstring m_pdfPath;
     std::unique_ptr<ConversionJob> m_job;
 
-    int m_headerH = 104;
+    int m_headerH = 88;
     int m_bottomTop = 0;
     int m_setX = 0;
     int m_setW = 0;
