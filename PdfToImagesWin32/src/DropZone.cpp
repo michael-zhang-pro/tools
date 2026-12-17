@@ -229,30 +229,36 @@ void Paint(HWND hwnd)
     const RECT box{rc.left + 8, rc.top + 8, rc.right - 8, rc.bottom - 8};
     DrawDashedRect(hdc, box, hover ? CLR_ACCENT : CLR_FAINT, 2, 12, 8);
 
+    RECT textBand{rc.left + 18, rc.top + static_cast<int>(height * 0.38),
+        rc.right - 18, rc.top + static_cast<int>(height * 0.63)};
+    HBRUSH band = ::CreateSolidBrush(hover ? CLR_DROP_HOVER : CLR_DROP_BG);
+    ::FillRect(hdc, &textBand, band);
+    ::DeleteObject(band);
+
     HFONT original = static_cast<HFONT>(::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT)));
     ::SetBkMode(hdc, TRANSPARENT);
 
     const int centerX = (rc.left + rc.right) / 2;
-    DrawFileGlyph(hdc, centerX, rc.top + static_cast<int>(height * 0.30),
+    DrawFileGlyph(hdc, centerX, rc.top + static_cast<int>(height * 0.24),
         hover ? CLR_ACCENT_DARK : CLR_ACCENT);
 
     if (data)
     {
         ::SelectObject(hdc, data->titleFont);
         ::SetTextColor(hdc, hover ? CLR_ACCENT_DARK : CLR_TEXT);
-        RECT title{rc.left + 20, rc.top + static_cast<int>(height * 0.42),
-            rc.right - 20, rc.top + static_cast<int>(height * 0.55)};
+        RECT title{rc.left + 20, rc.top + static_cast<int>(height * 0.40),
+            rc.right - 20, rc.top + static_cast<int>(height * 0.53)};
         ::DrawTextW(hdc, L"把 PDF 拖到这里", -1, &title,
             DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         ::SelectObject(hdc, data->subFont);
         ::SetTextColor(hdc, CLR_MUTED);
-        RECT sub{rc.left + 20, rc.top + static_cast<int>(height * 0.55),
-            rc.right - 20, rc.top + static_cast<int>(height * 0.63)};
+        RECT sub{rc.left + 20, rc.top + static_cast<int>(height * 0.53),
+            rc.right - 20, rc.top + static_cast<int>(height * 0.61)};
         ::DrawTextW(hdc, L"支持 PDF 文件，也支持包含 PDF 的文件夹", -1, &sub,
             DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
-        RECT pathBox{rc.left + 26, rc.bottom - 112, rc.right - 26, rc.bottom - 76};
+        RECT pathBox{rc.left + 26, rc.bottom - 104, rc.right - 26, rc.bottom - 70};
         HBRUSH pathBrush = ::CreateSolidBrush(hover ? CLR_WHITE : CLR_DROP_BG);
         ::FillRect(hdc, &pathBox, pathBrush);
         ::DeleteObject(pathBrush);

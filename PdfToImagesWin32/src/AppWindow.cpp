@@ -289,9 +289,9 @@ void AppWindow::OnSize(int width, int height)
 
     constexpr int labelWidth = 96;
     m_rowY[0] = contentTop + 84;
-    m_rowY[1] = m_rowY[0] + 58;
-    m_rowY[2] = m_rowY[1] + 58;
-    m_rowY[3] = m_rowY[2] + 58;
+    m_rowY[1] = m_rowY[0] + 52;
+    m_rowY[2] = m_rowY[1] + 52;
+    m_rowY[3] = m_rowY[2] + 52;
 
     Move(m_prefixEdit, m_setX + labelWidth, m_rowY[0], m_setW - labelWidth - 20, 28);
     Move(m_dpiEdit, m_setX + labelWidth, m_rowY[1], 96, 28);
