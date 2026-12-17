@@ -103,8 +103,8 @@ IAsyncAction ConvertAsync(ConversionJob* job)
             L"正在处理第 " + std::to_wstring(i + 1) + L" / " +
             std::to_wstring(pageCount) + L" 页...");
 
-        PdfPage page = co_await document.GetPageAsync(i);
-        const Size dims = page.Dimensions();
+        PdfPage page = document.GetPage(i);
+        const auto dims = page.Dimensions().MediaBox();
         const uint32_t width = std::max<uint32_t>(1U,
             static_cast<uint32_t>(std::lround(dims.Width * scale)));
         const uint32_t height = std::max<uint32_t>(1U,

@@ -41,7 +41,7 @@ void DrawDashedRect(HDC hdc, const RECT& r, COLORREF color, int thickness, int d
     HBRUSH brush = ::CreateSolidBrush(color);
     for (int x = r.left; x < r.right; x += dash + gap)
     {
-        const int x2 = (std::min)(x + dash, r.right);
+        const long x2 = (std::min)<long>(x + dash, r.right);
         RECT top{x, r.top, x2, r.top + thickness};
         RECT bottom{x, r.bottom - thickness, x2, r.bottom};
         ::FillRect(hdc, &top, brush);
@@ -49,7 +49,7 @@ void DrawDashedRect(HDC hdc, const RECT& r, COLORREF color, int thickness, int d
     }
     for (int y = r.top + thickness; y < r.bottom - thickness; y += dash + gap)
     {
-        const int y2 = (std::min)(y + dash, r.bottom - thickness);
+        const long y2 = (std::min)<long>(y + dash, r.bottom - thickness);
         RECT left{r.left, y, r.left + thickness, y2};
         RECT right{r.right - thickness, y, r.right, y2};
         ::FillRect(hdc, &left, brush);

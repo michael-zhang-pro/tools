@@ -1,4 +1,5 @@
 #include "Common.h"
+#include <objbase.h>
 #include "AppWindow.h"
 
 #include <commctrl.h>
