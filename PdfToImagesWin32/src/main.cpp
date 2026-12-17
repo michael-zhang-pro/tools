@@ -18,7 +18,7 @@ int RunCli(int argc, LPWSTR* argv)
     options.format = ParseFormat(argv[5]);
     options.outputDir = argv[6];
 
-    if (options.pdfPath.empty() || !IsPdfPath(options.pdfPath) || options.dpi < 50 || options.dpi > 1200)
+    if (options.pdfPath.empty() || !IsPdfPath(options.pdfPath) || options.dpi < 50 || options.dpi > 2000)
         return 2;
     if (options.prefix.empty()) options.prefix = L"page";
 

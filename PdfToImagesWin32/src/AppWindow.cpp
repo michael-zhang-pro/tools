@@ -227,6 +227,7 @@ void AppWindow::OnCreate(HINSTANCE hInst)
 
     m_prefixEdit = newEdit(L"page", 0, IDC_PREFIX_EDIT);
     m_dpiEdit = newEdit(L"300", ES_NUMBER, IDC_DPI_EDIT);
+    ::SendMessageW(m_dpiEdit, EM_LIMITTEXT, 4, 0);
     m_formatCombo = ::CreateWindowExW(0, L"COMBOBOX", nullptr,
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS | WS_VSCROLL,
         0, 0, 120, 180, m_hwnd,
@@ -544,9 +545,9 @@ void AppWindow::StartConvert()
     if (prefix.empty()) prefix = L"page";
 
     const int dpi = _wtoi(TextOf(m_dpiEdit).c_str());
-    if (dpi < 50 || dpi > 1200)
+    if (dpi < 50 || dpi > 2000)
     {
-        MessageBoxW(m_hwnd, L"DPI 需在 50 到 1200 之间。", L"PDF 转图片",
+        MessageBoxW(m_hwnd, L"DPI 需在 50 到 2000 之间。", L"PDF 转图片",
             MB_ICONWARNING | MB_OK);
         return;
     }
